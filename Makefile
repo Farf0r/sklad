@@ -130,7 +130,7 @@ IMAGE_TAG ?= sha-$(shell git rev-parse --short=7 HEAD)
 IMAGE_LABELS = --label org.opencontainers.image.revision=$(shell git rev-parse HEAD) \
 	--label org.opencontainers.image.source=https://github.com/Farf0r/sklad
 image:
-	docker build -t sklad:$(IMAGE_TAG) $(IMAGE_LABELS) .
+	docker build -t sklad:$(IMAGE_TAG) $(IMAGE_LABELS) --build-arg RELEASE_COMMIT=$(shell git rev-parse HEAD) .
 
 # анализ образа сканером Trivy (tools/image_scan.py): уязвимости HIGH и CRITICAL, для которых
 # есть исправление, запрещают публикацию; полный отчёт — reports/trivy.json

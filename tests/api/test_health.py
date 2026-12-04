@@ -1,4 +1,13 @@
 from app import __version__
+from app.config import settings
+
+
+def test_version_identifies_running_release(client, monkeypatch):
+    commit = "a" * 40
+    monkeypatch.setattr(settings, "release_commit", commit)
+    response = client.get("/version")
+    assert response.status_code == 200
+    assert response.json() == {"version": __version__, "commit": commit}
 
 
 def test_health_ok(client):

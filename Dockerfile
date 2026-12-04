@@ -14,11 +14,13 @@ RUN python -m venv /opt/venv \
 
 # ---------- образ для запуска ----------
 FROM ${PYTHON_IMAGE}
+ARG RELEASE_COMMIT=unknown
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH=/opt/venv/bin:$PATH \
     APP_ENV=prod \
-    BACKUP_DIR=/backups
+    BACKUP_DIR=/backups \
+    RELEASE_COMMIT=${RELEASE_COMMIT}
 
 # Обновления безопасности Debian и клиент PostgreSQL 17 для резервного копирования.
 RUN apt-get update \
