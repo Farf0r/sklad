@@ -1,4 +1,6 @@
+import json
 from argparse import Namespace
+from types import SimpleNamespace
 
 import pytest
 
@@ -96,3 +98,48 @@ def test_missing_smoke_password_stops_before_changing_release(state):
     with pytest.raises(cd.DeployError, match="пароль lr6-smoke"):
         cd.deploy(state, NEW)
     assert cd.state_of_stage() == state
+
+
+@pytest.mark.parametrize("configured", [False, True])
+def test_github_actions_token_stays_in_request_header(state, monkeypatch, configured):
+    credential = "temporary-test-value"
+    if configured:
+        (cd.ROOT / "github-actions-token").write_text(credential + "\n", encoding="utf-8")
+    headers_seen = {}
+    run = {
+        "event": "push",
+        "head_branch": "develop",
+        "conclusion": "success",
+        "head_repository": {"full_name": "Farf0r/sklad"},
+        "id": 11,
+        "head_sha": NEW["commit"],
+    }
+
+    class Connection:
+        def __init__(self, host, *, timeout):
+            assert host == "api.github.com"
+            assert timeout > 0
+
+        def request(self, method, path, *, headers):
+            assert method == "GET"
+            assert path == cd.RUNS
+            headers_seen.update(headers)
+
+        def getresponse(self):
+            return SimpleNamespace(
+                status=200,
+                read=lambda: json.dumps({"workflow_runs": [run]}).encode(),
+            )
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(cd, "HTTPSConnection", Connection)
+    assert cd.latest_run() == (11, NEW["commit"])
+    assert headers_seen.get("Authorization") == (f"Bearer {credential}" if configured else None)
+
+
+def test_empty_github_actions_token_is_reported(state):
+    (cd.ROOT / "github-actions-token").write_text("\n", encoding="utf-8")
+    with pytest.raises(cd.DeployError, match="файл.*пуст"):
+        cd.latest_run()

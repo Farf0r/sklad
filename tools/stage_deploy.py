@@ -100,17 +100,22 @@ def image_release(ref, *, expected=None, tag=None):
 
 
 def latest_run():
+    headers = {
+        "User-Agent": "sklad-stage-cd",
+        "Accept": "application/vnd.github+json",
+    }
+    credential_path = ROOT / "github-actions-token"
+    if credential_path.is_file():
+        credential = credential_path.read_text(encoding="utf-8").strip()
+        if not credential:
+            raise DeployError("GitHub Actions API: файл github-actions-token пуст")
+        headers["Authorization"] = f"Bearer {credential}"
     with closing(HTTPSConnection("api.github.com", timeout=12)) as connection:
-        connection.request(
-            "GET",
-            RUNS,
-            headers={
-                "User-Agent": "sklad-stage-cd",
-                "Accept": "application/vnd.github+json",
-            },
-        )
+        connection.request("GET", RUNS, headers=headers)
         response = connection.getresponse()
         if response.status != 200:
+            if response.status in (403, 429) and response.getheader("X-RateLimit-Remaining") == "0":
+                raise DeployError(f"GitHub Actions API: HTTP {response.status}, лимит исчерпан")
             raise DeployError(f"GitHub Actions API: HTTP {response.status}")
         runs = json.loads(response.read()).get("workflow_runs", [])
     if not runs:
