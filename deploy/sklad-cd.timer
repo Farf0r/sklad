@@ -1,0 +1,11 @@
+[Unit]
+Description=Проверять новые успешные запуски CI Склада
+
+[Timer]
+OnBootSec=45s
+OnCalendar=*-*-* *:00/2:00
+AccuracySec=15s
+Unit=sklad-cd.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Развернуть последний подтверждённый CI релиз Склада
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=sklad-deploy
+ExecStart=/usr/bin/sudo -n /opt/sklad-cd/stage_deploy.py auto
+TimeoutStartSec=12min
