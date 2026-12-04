@@ -5,11 +5,17 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app import __version__
+from app.config import settings
 from app.deps import DbSession
 
 logger = logging.getLogger(__name__)
 
 api = APIRouter(tags=["Служебное"])
+
+
+@api.get("/version")
+def version():
+    return {"version": __version__, "commit": settings.release_commit}
 
 
 @api.get("/health")
