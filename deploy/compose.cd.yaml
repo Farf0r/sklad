@@ -1,0 +1,7 @@
+services:
+  app:
+    image: ${SKLAD_STAGE_IMAGE:?нужен образ релиза}
+    build: !reset null
+  migrate:
+    image: ${SKLAD_STAGE_IMAGE:?нужен образ релиза}
+    pull_policy: missing

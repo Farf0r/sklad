@@ -1,0 +1,1 @@
+sklad-deploy ALL=(root) NOPASSWD: /opt/sklad-cd/stage_deploy.py auto
