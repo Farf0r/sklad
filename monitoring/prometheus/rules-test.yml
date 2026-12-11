@@ -1,0 +1,56 @@
+rule_files:
+  - rules.yml
+
+evaluation_interval: 10s
+
+tests:
+  - name: Готовый стенд
+    interval: 10s
+    input_series:
+      - series: 'up{job="sklad",instance="app:8000"}'
+        values: "1 1 1 1 1"
+      - series: 'sklad_app_ready{job="sklad",instance="app:8000"}'
+        values: "1 1 1 1 1"
+    alert_rule_test:
+      - eval_time: 40s
+        alertname: SkladUnavailable
+        exp_alerts: []
+
+  - name: База недоступна, сбор метрик работает
+    interval: 10s
+    input_series:
+      - series: 'up{job="sklad",instance="app:8000"}'
+        values: "1 1 1 1 1"
+      - series: 'sklad_app_ready{job="sklad",instance="app:8000"}'
+        values: "1 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 20s
+        alertname: SkladUnavailable
+        exp_alerts: []
+      - eval_time: 40s
+        alertname: SkladUnavailable
+        exp_alerts:
+          - exp_labels:
+              instance: app:8000
+              job: sklad
+              severity: critical
+            exp_annotations:
+              summary: Склад недоступен или не может читать данные
+              description: "Проверьте /health, контейнеры app и db и их журналы."
+
+  - name: Сбор метрик не отвечает
+    interval: 10s
+    input_series:
+      - series: 'up{job="sklad",instance="app:8000"}'
+        values: "1 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 40s
+        alertname: SkladUnavailable
+        exp_alerts:
+          - exp_labels:
+              instance: app:8000
+              job: sklad
+              severity: critical
+            exp_annotations:
+              summary: Склад недоступен или не может читать данные
+              description: "Проверьте /health, контейнеры app и db и их журналы."
