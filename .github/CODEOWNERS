@@ -16,3 +16,4 @@
 /migrations/             @Farf0r @ivan-11-p
 /alembic.ini             @Farf0r @ivan-11-p
 /docker/                 @Farf0r @ivan-11-p
+/infra/ansible/           @Farf0r @ivan-11-p

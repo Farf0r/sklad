@@ -1,0 +1,54 @@
+name: Infrastructure CI
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - infra/ansible/**
+      - compose.yaml
+      - docker/initdb/**
+      - .github/workflows/infra-check.yml
+      - .github/CODEOWNERS
+      - .secrets.baseline
+      - tools/secrets_check.py
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - infra/ansible/**
+      - compose.yaml
+      - docker/initdb/**
+      - .github/workflows/infra-check.yml
+      - .github/CODEOWNERS
+      - .secrets.baseline
+      - tools/secrets_check.py
+
+permissions:
+  contents: read
+
+jobs:
+  infra:
+    name: Проверки инфраструктуры
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Установить инструменты проверки
+        run: |
+          python3 -m venv "$RUNNER_TEMP/sklad-infra-ci"
+          "$RUNNER_TEMP/sklad-infra-ci/bin/python" -m pip install -r infra/ansible/requirements-ci.txt
+          printf '%s\n' "$RUNNER_TEMP/sklad-infra-ci/bin" >> "$GITHUB_PATH"
+
+      - name: Синтаксис Ansible для stage и dev
+        working-directory: infra/ansible
+        run: |
+          ansible-playbook -i inventories/stage/hosts.yml site.yml --syntax-check
+          ansible-playbook -i inventories/dev/hosts.yml site.yml --syntax-check
+
+      - name: Проверить порты, права и конфигурацию окружений
+        run: python -X utf8 infra/ansible/check_infra.py
+
+      - name: Поиск открытых секретов
+        run: python -X utf8 -m tools.secrets_check
