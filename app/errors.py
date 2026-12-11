@@ -125,7 +125,10 @@ def register_error_handlers(app: FastAPI):
 
     @app.exception_handler(IntegrityError)
     async def integrity_error_handler(request: Request, exc: IntegrityError):
-        logger.warning("нарушение целостности БД: %s", exc.orig)
+        logger.warning(
+            "нарушение целостности БД",
+            extra={"event": "db_integrity_error", "error_type": type(exc.orig).__name__},
+        )
         return error_response(
             request, 409, "Операция нарушает целостность данных (дубликат или связанная запись)"
         )

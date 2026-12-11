@@ -1,6 +1,6 @@
 import logging
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -12,11 +12,20 @@ from app.services.units import get_unit
 logger = logging.getLogger(__name__)
 
 
+def below_minimum_stock():
+    return Material.stock < Material.min_stock
+
+
+def count_materials_needing_order(db: Session) -> int:
+    query = select(func.count()).select_from(Material).where(below_minimum_stock())
+    return db.execute(query).scalar_one()
+
+
 def list_materials(db: Session, needs_order: bool = False) -> list[Material]:
     query = select(Material).order_by(Material.name)
     if needs_order:
         # то же условие, что в Material.needs_order, но в запросе к базе
-        query = query.where(Material.stock < Material.min_stock)
+        query = query.where(below_minimum_stock())
     return list(db.scalars(query))
 
 
