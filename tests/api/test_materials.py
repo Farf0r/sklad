@@ -64,6 +64,33 @@ def test_materials_web_page(user_client, unit_id):
     assert "Гвозди" in page.text
 
 
+def test_material_summary_requires_login(client):
+    assert client.get("/api/materials/summary").status_code == 401
+
+
+def test_stock_summary_on_home_page_and_api(user_client, unit_id):
+    assert user_client.get("/api/materials/summary").json() == {
+        "total": 0,
+        "without_shortage": 0,
+        "needs_order": 0,
+    }
+    for name, minimum in [("Гвозди", 0), ("Цемент", 5)]:
+        response = user_client.post(
+            "/api/materials", json={"name": name, "unit_id": unit_id, "min_stock": minimum}
+        )
+        assert response.status_code == 201
+
+    response = user_client.get("/api/materials/summary")
+    assert response.status_code == 200
+    assert response.json() == {"total": 2, "without_shortage": 1, "needs_order": 1}
+    home = user_client.get("/")
+    assert home.status_code == 200
+    assert "Сводка остатков" in home.text
+    assert "Всего материалов: <b>2</b>" in home.text
+    assert "Без дефицита: <b>1</b>" in home.text
+    assert 'href="/materials?needs_order=1">К заказу</a>: <b>1</b>' in home.text
+
+
 def test_materials_web_form_shows_errors(user_client, unit_id):
     response = user_client.post("/materials/new", data={"name": "", "unit_id": ""})
     assert response.status_code == 422

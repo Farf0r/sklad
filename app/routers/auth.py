@@ -25,10 +25,10 @@ def start_session(request: Request, user_id: int):
 def login(data: LoginIn, request: Request, db: DbSession):
     user = authenticate(db, data.username, data.password)
     if user is None:
-        logger.warning("неудачная попытка входа: %s", data.username)
+        logger.warning("неудачная попытка входа", extra={"event": "auth_failed"})
         raise AuthError("Неверный логин или пароль")
     start_session(request, user.id)
-    logger.info("вход в систему: %s", user.username)
+    logger.info("вход в систему", extra={"event": "auth_succeeded"})
     return user
 
 
@@ -56,11 +56,11 @@ def login_submit(  # nosec B107 — пустая строка по умолча�
 ):
     user = authenticate(db, username, password)
     if user is None:
-        logger.warning("неудачная попытка входа: %s", username)
+        logger.warning("неудачная попытка входа", extra={"event": "auth_failed"})
         context = {"user": None, "username": username, "error": "Неверный логин или пароль"}
         return templates.TemplateResponse(request, "login.html", context, status_code=401)
     start_session(request, user.id)
-    logger.info("вход в систему: %s", user.username)
+    logger.info("вход в систему", extra={"event": "auth_succeeded"})
     return RedirectResponse("/", status_code=303)
 
 

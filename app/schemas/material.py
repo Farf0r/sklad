@@ -25,3 +25,9 @@ class MaterialOut(BaseModel):
     needs_order: bool
     shortage: Decimal
     description: str | None
+
+
+class MaterialSummary(BaseModel):
+    total: int
+    needs_order: int
+    without_shortage: int

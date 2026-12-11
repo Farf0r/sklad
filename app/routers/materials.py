@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse
 from app.deps import AdminUser, CurrentUser, DbSession, WebUser
 from app.errors import AppError
 from app.forms import decimal_input, validate_form
-from app.schemas.material import MaterialIn, MaterialOut
+from app.schemas.material import MaterialIn, MaterialOut, MaterialSummary
 from app.services import materials as service
 from app.services.units import list_units
 from app.templating import flash, format_number, templates
@@ -24,6 +24,11 @@ def list_materials(db: DbSession, user: CurrentUser, needs_order: bool = False):
 @api.post("", response_model=MaterialOut, status_code=201)
 def create_material(data: MaterialIn, db: DbSession, user: CurrentUser):
     return service.create_material(db, data)
+
+
+@api.get("/summary", response_model=MaterialSummary)
+def stock_summary(db: DbSession, user: CurrentUser):
+    return service.material_summary(db)
 
 
 @api.get("/{material_id}", response_model=MaterialOut)

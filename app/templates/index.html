@@ -4,9 +4,17 @@
 <div class="card">
   <p>Здравствуйте, <b>{{ user.username }}</b>.</p>
   <p>Система учёта материалов, поставщиков и поступлений на склад. Выберите раздел в меню сверху.</p>
-  {% if to_order %}
-  <p class="flash flash-error">Материалов меньше минимального остатка: <b>{{ to_order }}</b>. <a href="/materials?needs_order=1">Посмотреть, что заказать</a></p>
+  {% if summary.needs_order %}
+  <p class="flash flash-error">Материалов меньше минимального остатка: <b>{{ summary.needs_order }}</b>. <a href="/materials?needs_order=1">Посмотреть, что заказать</a></p>
   {% endif %}
   <p class="muted">Версия {{ version }} · <a href="/docs">описание API (Swagger)</a></p>
 </div>
+<section class="card" aria-labelledby="stock-summary">
+  <h2 id="stock-summary">Сводка остатков</h2>
+  <ul>
+    <li>Всего материалов: <b>{{ summary.total }}</b></li>
+    <li>Без дефицита: <b>{{ summary.without_shortage }}</b></li>
+    <li><a href="/materials?needs_order=1">К заказу</a>: <b>{{ summary.needs_order }}</b></li>
+  </ul>
+</section>
 {% endblock %}

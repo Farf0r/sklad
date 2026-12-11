@@ -1,0 +1,19 @@
+groups:
+  - name: sklad
+    rules:
+      - alert: SkladUnavailable
+        expr: up{job="sklad"} == 0 or on(job, instance) sklad_app_ready{job="sklad"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: Склад недоступен или не может читать данные
+          description: "Проверьте /health, контейнеры app и db и их журналы."
+      - alert: SkladDatabaseReadFailed
+        expr: (sklad_app_ready{job="sklad"} == 0) and on(job, instance) (up{job="sklad"} == 1)
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: Приложение отвечает, но данные склада недоступны
+          description: "Проверьте подключение к PostgreSQL, миграции и событие db_unavailable."
