@@ -1,0 +1,16 @@
+---
+- name: Настроить тестовые серверы Склада
+  hosts: sklad
+  become: true
+  serial: 1
+  pre_tasks:
+    - name: Проверить версию системы и сетевой интерфейс
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == 'Debian'
+          - ansible_facts.distribution_major_version == '13'
+          - ansible_facts.default_ipv4.interface is defined
+        fail_msg: Для этого playbook требуется Debian 13 с сетевым интерфейсом для SSH.
+  roles:
+    - host
+    - sklad

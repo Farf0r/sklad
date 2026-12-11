@@ -1,0 +1,4 @@
+---
+sklad_environment: dev
+sklad_project_name: sklad-dev
+sklad_http_port: 8081

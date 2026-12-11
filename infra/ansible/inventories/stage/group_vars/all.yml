@@ -1,0 +1,4 @@
+---
+sklad_environment: stage
+sklad_project_name: sklad-lr7
+sklad_http_port: 8080

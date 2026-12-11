@@ -1,0 +1,4 @@
+---
+ansible_user: sysadmin
+ansible_python_interpreter: /usr/bin/python3
+sklad_image: ghcr.io/farf0r/sklad:sha-831b781

@@ -1,0 +1,88 @@
+---
+- name: Установить системные пакеты и Docker Compose
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - docker-compose
+      - docker.io
+      - nftables
+      - openssh-server
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Настроить пользователя администрирования
+  ansible.builtin.user:
+    name: "{{ ansible_user }}"
+    shell: /bin/bash
+    create_home: true
+    groups: sudo
+    append: true
+
+- name: Включить SSH
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: started
+    enabled: true
+
+- name: Ограничить вход по SSH
+  ansible.builtin.template:
+    src: sshd.conf.j2
+    dest: /etc/ssh/sshd_config.d/20-sklad.conf
+    owner: root
+    group: root
+    mode: '0644'
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Перечитать настройки SSH
+
+- name: Подготовить каталог правил firewall
+  ansible.builtin.file:
+    path: /etc/nftables.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Установить правила firewall стенда
+  ansible.builtin.template:
+    src: firewall.nft.j2
+    dest: /etc/nftables.d/sklad-host.nft
+    owner: root
+    group: root
+    mode: '0644'
+    validate: /usr/sbin/nft -c -f %s
+  register: sklad_firewall_rules
+
+- name: Установить службу firewall
+  ansible.builtin.copy:
+    src: sklad-firewall.service
+    dest: /etc/systemd/system/sklad-firewall.service
+    owner: root
+    group: root
+    mode: '0644'
+  register: sklad_firewall_unit
+
+- name: Проверить наличие таблицы firewall
+  ansible.builtin.command: /usr/sbin/nft list table inet sklad_host
+  register: sklad_firewall_table
+  changed_when: false
+  failed_when: sklad_firewall_table.rc not in [0, 1]
+
+- name: Включить firewall стенда
+  ansible.builtin.systemd_service:
+    name: sklad-firewall
+    enabled: true
+    daemon_reload: "{{ sklad_firewall_unit.changed }}"
+    state: >-
+      {{ 'restarted' if (sklad_firewall_rules.changed or sklad_firewall_unit.changed
+                         or sklad_firewall_table.rc != 0) else 'started' }}
+
+- name: Включить Docker
+  ansible.builtin.systemd_service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Применить настройки SSH до запуска приложения
+  ansible.builtin.meta: flush_handlers
