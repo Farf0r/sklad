@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.errors import ConflictError, NotFoundError
 from app.models.material import Material
-from app.schemas.material import MaterialIn
+from app.schemas.material import MaterialIn, MaterialSummary
 from app.services.units import get_unit
 
 logger = logging.getLogger(__name__)
@@ -19,6 +19,12 @@ def below_minimum_stock():
 def count_materials_needing_order(db: Session) -> int:
     query = select(func.count()).select_from(Material).where(below_minimum_stock())
     return db.execute(query).scalar_one()
+
+
+def material_summary(db: Session) -> MaterialSummary:
+    query = select(func.count(), func.count().filter(below_minimum_stock())).select_from(Material)
+    total, to_order = db.execute(query).one()
+    return MaterialSummary(total=total, needs_order=to_order, without_shortage=total - to_order)
 
 
 def list_materials(db: Session, needs_order: bool = False) -> list[Material]:
