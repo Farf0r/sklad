@@ -1,0 +1,20 @@
+# Managed by Ansible. Replace only this table and preserve Docker's rules.
+destroy table inet sklad_host
+
+table inet sklad_host {
+  chain input {
+    type filter hook input priority filter; policy drop;
+    iifname "lo" accept
+    ct state invalid drop
+    ct state established,related accept
+    ip protocol icmp accept
+    meta l4proto ipv6-icmp accept
+    udp sport 67 udp dport 68 accept
+    tcp dport 22 accept
+  }
+
+  chain forward {
+    type filter hook forward priority -5; policy accept;
+    iifname "{{ ansible_facts.default_ipv4.interface }}" ct status dnat drop
+  }
+}

@@ -1,0 +1,12 @@
+[Unit]
+Description=Firewall for the Sklad training host
+After=nftables.service
+Before=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nft -f /etc/nftables.d/sklad-host.nft
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

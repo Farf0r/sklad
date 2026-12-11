@@ -1,0 +1,15 @@
+# Managed by Ansible.
+services:
+  app:
+    image: "{{ sklad_image }}"
+    build: !reset null
+    pull_policy: missing
+    ports: !override
+      - "127.0.0.1:{{ sklad_http_port }}:8000"
+    environment:
+      APP_ENV: "{{ 'dev' if sklad_environment == 'dev' else 'prod' }}"
+  migrate:
+    image: "{{ sklad_image }}"
+    pull_policy: missing
+    environment:
+      APP_ENV: "{{ 'dev' if sklad_environment == 'dev' else 'prod' }}"

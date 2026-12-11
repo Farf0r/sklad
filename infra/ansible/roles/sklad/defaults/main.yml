@@ -1,0 +1,14 @@
+---
+sklad_install_dir: "/opt/{{ sklad_project_name }}"
+sklad_base_url: "http://127.0.0.1:{{ sklad_http_port }}"
+sklad_compose_command:
+  - docker
+  - compose
+  - --project-name
+  - "{{ sklad_project_name }}"
+  - --env-file
+  - .env
+  - -f
+  - compose.yaml
+  - -f
+  - compose.ansible.yaml

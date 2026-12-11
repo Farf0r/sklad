@@ -1,0 +1,169 @@
+---
+- name: Создать каталоги конфигурации Склада
+  ansible.builtin.file:
+    path: "{{ sklad_install_dir }}{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ '0755' if item == '/docker/initdb' else '0750' }}"
+  loop:
+    - ""
+    - /docker
+    - /docker/initdb
+
+- name: Установить исходные файлы Compose из репозитория
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../{{ item }}"
+    dest: "{{ sklad_install_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - compose.yaml
+    - docker/initdb/10-app-user.sql
+
+- name: Установить настройки окружения Compose
+  ansible.builtin.template:
+    src: compose.ansible.yaml.j2
+    dest: "{{ sklad_install_dir }}/compose.ansible.yaml"
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Проверить наличие локальных секретов
+  ansible.builtin.stat:
+    path: "{{ sklad_install_dir }}/.env"
+    get_checksum: false
+    get_mime: false
+  register: sklad_env_file
+
+- name: Проверить, есть ли данные PostgreSQL без файла секретов
+  ansible.builtin.command:
+    argv:
+      - docker
+      - volume
+      - ls
+      - --quiet
+      - --filter
+      - "label=com.docker.compose.project={{ sklad_project_name }}"
+      - --filter
+      - label=com.docker.compose.volume=db-data
+  register: sklad_db_volume
+  changed_when: false
+  when: not sklad_env_file.stat.exists
+
+- name: Запретить генерацию новых секретов для существующего тома PostgreSQL
+  ansible.builtin.assert:
+    that: sklad_db_volume.stdout | trim | length == 0
+    fail_msg: Восстановите файл .env для существующей базы из резервной копии.
+  when: not sklad_env_file.stat.exists
+
+- name: Сгенерировать секреты только при первой настройке
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ sklad_install_dir }}/.env"
+    owner: root
+    group: root
+    mode: '0600'
+    force: false
+  no_log: true
+  diff: false
+  when: not sklad_env_file.stat.exists
+
+- name: Установить права доступа к локальным секретам
+  ansible.builtin.file:
+    path: "{{ sklad_install_dir }}/.env"
+    state: file
+    owner: root
+    group: root
+    mode: '0600'
+
+- name: Получить контрольные суммы файлов конфигурации
+  ansible.builtin.stat:
+    path: "{{ sklad_install_dir }}/{{ item }}"
+    checksum_algorithm: sha256
+    get_mime: false
+  register: sklad_config_files
+  loop:
+    - compose.yaml
+    - compose.ansible.yaml
+    - docker/initdb/10-app-user.sql
+    - .env
+  no_log: true
+
+- name: Вычислить контрольную сумму конфигурации
+  ansible.builtin.set_fact:
+    sklad_config_hash: "{{ sklad_config_files.results | map(attribute='stat.checksum') | join(':') | hash('sha256') }}"
+  no_log: true
+
+- name: Сравнить конфигурацию с последним успешным запуском
+  ansible.builtin.command:
+    argv:
+      - cat
+      - "{{ sklad_install_dir }}/.applied-sha256"
+  register: sklad_applied_config
+  changed_when: false
+  failed_when: sklad_applied_config.rc not in [0, 1]
+
+- name: Проверить состояния контейнеров
+  ansible.builtin.command:
+    argv:
+      - docker
+      - inspect
+      - --type
+      - container
+      - --format
+      - "{% raw %}{{.State.Status}} {{if eq .State.Status \"exited\"}}{{.State.ExitCode}}{{else if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.ExitCode}}{{end}}{% endraw %}"
+      - "{{ sklad_project_name }}-{{ item }}-1"
+  loop: [db, migrate, app]
+  register: sklad_container_states
+  changed_when: false
+  failed_when: sklad_container_states.rc not in [0, 1]
+
+- name: Поднять контейнеры при изменении конфигурации или сбое
+  ansible.builtin.command:
+    argv: "{{ sklad_compose_command + ['up', '--detach', '--no-build', '--wait', '--wait-timeout', '120'] }}"
+    chdir: "{{ sklad_install_dir }}"
+  when: >-
+    (sklad_applied_config.stdout | trim) != sklad_config_hash
+    or (sklad_container_states.results | map(attribute='stdout') | list)
+       != ['running healthy', 'exited 0', 'running healthy']
+
+- name: Проверить HTTP и подключение к базе через /health
+  ansible.builtin.uri:
+    url: "{{ sklad_base_url }}/health"
+    status_code: 200
+    use_proxy: false
+    timeout: 5
+  register: sklad_health
+  until:
+    - (sklad_health.status | default(-1)) == 200
+    - (sklad_health.json | default({})).get('status') == 'ok'
+    - (sklad_health.json | default({})).get('db') == 'ok'
+  retries: 12
+  delay: 3
+
+- name: Получить SHA запущенного релиза
+  ansible.builtin.uri:
+    url: "{{ sklad_base_url }}/version"
+    status_code: 200
+    use_proxy: false
+    timeout: 5
+  register: sklad_version
+
+- name: Подтвердить версию приложения
+  ansible.builtin.assert:
+    that:
+      - sklad_health.json.version == sklad_version.json.version
+      - sklad_image.split(':sha-')[-1] == (sklad_version.json.commit)[0:7]
+    success_msg: "/health: HTTP 200, db: ok. /version: {{ sklad_version.json.commit }}"
+    fail_msg: SHA приложения не соответствует заданному тегу.
+
+- name: Записать контрольную сумму успешно применённой конфигурации
+  ansible.builtin.copy:
+    content: "{{ sklad_config_hash }}\n"
+    dest: "{{ sklad_install_dir }}/.applied-sha256"
+    owner: root
+    group: root
+    mode: '0600'
+  diff: false
